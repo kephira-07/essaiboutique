@@ -1,477 +1,677 @@
 'use client';
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
-  Smartphone, Armchair, Watch, Shirt, Briefcase, 
-  Search, User, ShoppingBag, X, Mail, MessageCircle, 
-  Heart, Star, Clock, CheckCircle, LogOut, 
-  Zap, Menu, ChevronRight, ArrowRight, Tag,
-  Loader2, ShieldCheck, Globe, Package, ExternalLink,
-  Flame, Sparkles, ShoppingCart, Trophy, Instagram, Facebook, Twitter, Send, Share2, HelpCircle
+  ShoppingBag, 
+  Plane, 
+  Ship, 
+  X, 
+  CheckCircle, 
+  User, 
+  Mail, 
+  MapPin, 
+  Phone,
+  ArrowRight,
+  Info,
+  ChevronRight,
+  ShoppingCart,
+  Menu,
+  Search,
+  Facebook,
+  Instagram,
+  Twitter,
+  ArrowLeft,
+  Truck,
+  TrendingUp,
+  TrendingDown,
+  ShieldCheck,
+  History,
+  FileText,
+  Globe,
+  Bell,
+  AlertTriangle
 } from 'lucide-react';
 
-// --- CONFIGURATION ---
-const SUPABASE_URL = ""; 
-const SUPABASE_ANON_KEY = "";
-
-// Palette Brutaliste Pop
-const THEME = {
-  blue: '#1E3A8A',
-  orange: '#F97316',
-  red: '#EF4444',
-  gold: '#FACC15',
-  bg: '#FDFCF0' // Crème cassé
+// Configuration des couleurs - L'Or est maintenant plus dominant que le Rouge
+const COLORS = {
+  deepBlue: '#002D5A', 
+  lightBlue: '#004080',
+  gold: '#D0A050',      // Dominante
+  accentRed: '#E11D48', // Subtile
+  white: '#FFFFFF',
+  bg: '#F8F9FA'
 };
 
-const ICON_MAP = {
-  'Smartphone': Smartphone,
-  'Armchair': Armchair,
-  'Watch': Watch,
-  'Shirt': Shirt,
-  'Briefcase': Briefcase
-};
-
-const MOCK_CATEGORIES = [
-  { id: 1, name: 'Electronique', icon_name: 'Smartphone', color: 'bg-blue-600', rotate: 'rotate-1' },
-  { id: 2, name: 'Fourniture', icon_name: 'Armchair', color: 'bg-orange-500', rotate: 'rotate-[-2deg]' },
-  { id: 3, name: 'Bijoux', icon_name: 'Watch', color: 'bg-yellow-400', rotate: 'rotate-2' },
-  { id: 4, name: 'Vêtement', icon_name: 'Shirt', color: 'bg-red-500', rotate: 'rotate-[-1deg]' },
-  { id: 5, name: 'Sac', icon_name: 'Briefcase', color: 'bg-indigo-500', rotate: 'rotate-1' },
+const CATEGORIES = [
+  "Tout",
+  "Électronique",
+  "Instruments de musique",
+  "Machine agricole",
+  "Accessoires",
+  "Fournitures et bureau",
+  "Produits cosmétiques",
+  "Sport et loisir"
 ];
 
 const MOCK_PRODUCTS = [
-  { id: 1, category_id: 1, name: 'Phone Z-Boom', price: 950, discount: 25, status: 'stock', stock_qty: 3, image_url: 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800', description: 'Une bête de course technologique qui va faire exploser tes records.', specs: {"Vitesse": "Lumière", "Écran": "Cristal", "Réseau": "6G Ready"} },
-  { id: 2, category_id: 3, name: 'Bague Solaire', price: 1800, status: 'commande', stock_qty: 1, image_url: 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?w=800', description: 'Brille plus fort que ton futur avec cette pièce unique certifiée.', specs: {"Or": "24K", "Taille": "Sur mesure"} },
-  { id: 3, category_id: 5, name: 'Sac Explorer', price: 420, discount: 10, status: 'stock', stock_qty: 5, image_url: 'https://images.unsplash.com/photo-1547949003-9792a18a2601?w=800', description: 'L’aventure n’attend pas. Emporte tout avec style.', specs: {"Matière": "Cuir Tech", "Volume": "40L"} },
+  {
+    id: '1',
+    nom: 'iPhone 15 Pro Max',
+    categorie: 'Électronique',
+    prix_standard: 850000,
+    description: 'Le dernier né de chez Apple avec puce A17 Pro. Un appareil photo révolutionnaire et un design en titane ultra-résistant.',
+    image_url: 'https://images.unsplash.com/photo-1696446701796-da61225697cc?w=800',
+    type_dispo: 'STOCK',
+    caracteristiques: ["Écran Super Retina XDR 6.7\"", "Puce A17 Pro", "Système photo Pro 48 Mpx", "USB-C haute vitesse"]
+  },
+  {
+    id: '2',
+    nom: 'Tracteur Kubota M5',
+    categorie: 'Machine agricole',
+    prix_standard: null,
+    description: 'Puissance et fiabilité pour vos travaux agricoles. Moteur diesel haute performance.',
+    image_url: 'https://images.unsplash.com/photo-1594140723437-1428a6f3a8b4?w=800',
+    type_dispo: 'COMMANDE',
+    prix_avion: 15000000,
+    prix_bateau: 11000000,
+    delai_avion: '15 jours',
+    delai_bateau: '45 jours',
+    caracteristiques: ["Moteur 4 cylindres", "Transmission 12x12", "Prise de force hydraulique", "Cabine climatisée"]
+  },
+  {
+    id: '3',
+    nom: 'Clavier Yamaha PSR-S',
+    categorie: 'Instruments de musique',
+    prix_standard: 450000,
+    description: 'Un clavier arrangeur professionnel avec des sonorités authentiques du monde entier.',
+    image_url: 'https://images.unsplash.com/photo-1552422535-c45813c61732?w=800',
+    type_dispo: 'STOCK',
+    caracteristiques: ["61 touches dynamiques", "850 sonorités", "Entrée micro/guitare", "Enregistrement USB"]
+  }
 ];
 
-export default function App() {
-  const [supabase, setSupabase] = useState(null);
-  const [view, setView] = useState('home'); 
-  const [products, setProducts] = useState(MOCK_PRODUCTS);
-  const [categories, setCategories] = useState(MOCK_CATEGORIES);
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [user, setUser] = useState(null); 
-  const [loading, setLoading] = useState(true);
-  const [wishlist, setWishlist] = useState([]);
+// --- COMPOSANTS DE STRUCTURE ---
 
-  // Init Supabase dynamique
+/**
+ * ErrorBoundary - Capture les erreurs de rendu pour éviter l'écran blanc
+ */
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error("ErrorBoundary a capturé une erreur:", error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-gray-50 text-center">
+          <div className="bg-white p-8 md:p-10 rounded-[2rem] md:rounded-[2.5rem] shadow-xl border border-red-50 max-w-md w-full">
+            <AlertTriangle size={64} className="text-red-500 mx-auto mb-6" />
+            <h1 className="text-xl md:text-2xl font-black text-[#002D5A] mb-4">Oups ! Quelque chose a mal tourné.</h1>
+            <p className="text-gray-500 mb-8 text-sm md:text-base">Nous rencontrons une difficulté technique. Veuillez rafraîchir la page.</p>
+            <button 
+              onClick={() => window.location.reload()}
+              className="w-full bg-[#002D5A] text-white py-4 rounded-2xl font-black hover:bg-opacity-90 transition-all text-sm"
+            >
+              RAFRAÎCHIR LA PAGE
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+/**
+ * Nudge - Petit rappel/captation de lead flottant
+ */
+const Nudge = ({ onRegister }) => {
+  const [visible, setVisible] = useState(false);
+  const [email, setEmail] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
   useEffect(() => {
-    const script = document.createElement('script');
-    script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
-    script.async = true;
-    script.onload = () => {
-      if (window.supabase && SUPABASE_URL) {
-        const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        setSupabase(client);
-      } else { setLoading(false); }
-    };
-    document.body.appendChild(script);
-    return () => { if (document.body.contains(script)) document.body.removeChild(script); };
+    const timer = setTimeout(() => setVisible(true), 3000);
+    return () => clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    if (!supabase) return;
-    const fetchAll = async () => {
-      setLoading(true);
-      const { data: cats } = await supabase.from('categories').select('*');
-      const { data: prods } = await supabase.from('products').select('*');
-      if (cats) setCategories(cats);
-      if (prods) setProducts(prods);
-      setLoading(false);
-    };
-    fetchAll();
-  }, [supabase]);
-
-  const filteredProducts = useMemo(() => {
-    return products.filter(p => {
-      const matchCat = activeCategory === 'all' || p.category_id?.toString() === activeCategory;
-      const matchSearch = p.name?.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchCat && matchSearch;
-    });
-  }, [products, activeCategory, searchQuery]);
-
-  const toggleWishlist = (id) => {
-    setWishlist(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
-  };
-
-  const handleContact = (type, prod) => {
-    if (!user) { setView('profile'); return; }
-    const msg = `Salut BOOM ! Je veux absolument le ${prod.name} (${prod.price}€). On fait comment ?`;
-    if (type === 'wa') window.open(`https://wa.me/22890000000?text=${encodeURIComponent(msg)}`);
-    else window.open(`mailto:hello@boomshop.com?subject=COMMANDE&body=${encodeURIComponent(msg)}`);
-  };
-
-  if (loading && !supabase && SUPABASE_URL !== "") return (
-    <div className="h-screen w-full flex flex-col items-center justify-center bg-[#1E3A8A] text-white">
-      <div className="bg-white p-8 border-8 border-black shadow-[15px_15px_0px_#F97316] rotate-3 mb-8">
-        <Loader2 className="w-16 h-16 animate-spin text-[#1E3A8A]" />
-      </div>
-      <h2 className="text-4xl font-black italic tracking-tighter uppercase animate-pulse">Chargement BOOM...</h2>
-    </div>
-  );
+  if (!visible) return null;
 
   return (
-    <div className="min-h-screen bg-[#FDFCF0] text-[#1E3A8A] font-sans selection:bg-[#FACC15] antialiased overflow-x-hidden">
-      
-      {/* NAVBAR BRUTALISTE */}
-      <nav className="fixed top-6 left-6 right-6 z-50 flex items-center justify-between pointer-events-none">
-        <div className="flex items-center gap-4 pointer-events-auto">
-          <button 
-            onClick={() => setIsMenuOpen(true)} 
-            className="p-4 bg-[#F97316] border-4 border-[#1E3A8A] text-white rounded-2xl shadow-[6px_6px_0px_#1E3A8A] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all"
-          >
-            <Menu size={24} />
-          </button>
-          <div 
-            className="flex items-center gap-3 bg-white border-4 border-[#1E3A8A] px-6 py-3 rounded-2xl shadow-[6px_6px_0px_#1E3A8A] cursor-pointer hover:rotate-[-2deg] transition-transform"
-            onClick={() => {setView('home'); setSelectedProduct(null);}}
-          >
-            <Zap size={28} fill="#FACC15" strokeWidth={3} className="animate-bounce" />
-            <span className="text-3xl font-black tracking-tighter uppercase italic">BOOM.</span>
-          </div>
-        </div>
+    <div className="fixed bottom-4 left-4 right-4 md:right-auto md:bottom-6 md:left-6 z-[300] md:max-w-[320px] animate-slide-in-left">
+      <div className="bg-white rounded-[1.5rem] md:rounded-[2rem] shadow-2xl border border-gray-100 p-5 md:p-6 relative overflow-hidden">
+        <button 
+          onClick={() => setVisible(false)}
+          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+        >
+          <X size={18} />
+        </button>
 
-        <div className="flex items-center gap-4 pointer-events-auto">
-          <button 
-            onClick={() => setView('profile')} 
-            className={`p-4 border-4 border-[#1E3A8A] rounded-2xl shadow-[6px_6px_0px_#1E3A8A] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all ${user ? 'bg-[#4ADE80]' : 'bg-white'}`}
-          >
-            <User size={24} />
-          </button>
-          <button className="p-4 bg-[#EF4444] border-4 border-[#1E3A8A] text-white rounded-2xl shadow-[6px_6px_0px_#1E3A8A] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all relative">
-            <ShoppingBag size={24} />
-            {wishlist.length > 0 && (
-              <span className="absolute -top-3 -right-3 bg-[#FACC15] text-[#1E3A8A] border-4 border-[#1E3A8A] w-8 h-8 rounded-full font-black flex items-center justify-center animate-bounce">
-                {wishlist.length}
-              </span>
-            )}
-          </button>
-        </div>
-      </nav>
-
-      {/* SIDEBAR BENTO */}
-      <div className={`fixed inset-0 z-[100] transition-all duration-500 ${isMenuOpen ? 'visible' : 'invisible'}`}>
-        <div className="absolute inset-0 bg-[#1E3A8A]/40 backdrop-blur-sm" onClick={() => setIsMenuOpen(false)} />
-        <div className={`absolute top-0 left-0 h-full w-full max-w-xs bg-white border-r-[10px] border-[#1E3A8A] p-10 transform transition-transform duration-500 flex flex-col ${isMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-          <div className="flex justify-between items-center mb-12">
-            <span className="text-4xl font-black uppercase italic tracking-tighter">RAYONS<span className="text-[#F97316]">!</span></span>
-            <X size={40} className="cursor-pointer hover:rotate-90 transition-transform text-[#EF4444]" onClick={() => setIsMenuOpen(false)} />
-          </div>
-          <div className="space-y-4 flex-1 overflow-y-auto no-scrollbar">
-            <button 
-              onClick={() => {setActiveCategory('all'); setView('shop'); setIsMenuOpen(false); setSelectedProduct(null);}}
-              className={`w-full text-left p-6 border-4 border-[#1E3A8A] rounded-3xl font-black uppercase shadow-[6px_6px_0px_#1E3A8A] transition-all ${activeCategory === 'all' ? 'bg-[#FACC15]' : 'bg-white hover:bg-slate-50'}`}
-            >
-              🚀 Tout Voir
-            </button>
-            {categories.map(c => (
+        {!submitted ? (
+          <div className="space-y-4">
+            <div className="w-10 h-10 md:w-12 md:h-12 bg-orange-50 rounded-xl md:rounded-2xl flex items-center justify-center text-[#D0A050]">
+              <Bell className="size-6 md:size-7 animate-bounce-subtle" />
+            </div>
+            <div>
+              <h4 className="font-black text-[#002D5A] text-base md:text-lg leading-tight">Ventes Privées AFRI-TECH</h4>
+              <p className="text-xs md:text-sm text-gray-500 mt-1">Recevez nos derniers arrivages des USA & Europe avant tout le monde.</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <input 
+                type="email" 
+                placeholder="Votre email..."
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#D0A050]"
+              />
               <button 
-                key={c.id} 
-                onClick={() => {setActiveCategory(c.id.toString()); setView('shop'); setIsMenuOpen(false); setSelectedProduct(null);}}
-                className={`w-full text-left p-6 border-4 border-[#1E3A8A] rounded-3xl font-black uppercase shadow-[6px_6px_0px_#1E3A8A] transition-all ${activeCategory === c.id.toString() ? 'bg-orange-500 text-white' : 'bg-white hover:bg-slate-50'}`}
+                onClick={() => {
+                  if(email) {
+                    setSubmitted(true);
+                    onRegister?.({ email, date: new Date() });
+                  }
+                }}
+                className="w-full bg-[#D0A050] text-[#002D5A] py-3 rounded-xl font-black text-sm transition-all active:scale-95"
               >
-                {c.name}
+                M'INSCRIRE
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center text-center py-4 animate-fade-in">
+            <CheckCircle size={40} className="text-green-500 mb-3" />
+            <h4 className="font-black text-[#002D5A] text-sm md:text-base">C'est noté !</h4>
+            <p className="text-[10px] md:text-xs text-gray-500 mt-2">Bienvenue dans la communauté premium AFRI-TECH.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const WhatsAppIcon = ({ className = "" }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} xmlns="http://www.w3.org/2000/svg">
+    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L0 24l6.335-1.662c1.72.94 3.659 1.437 5.634 1.437h.005c6.558 0 11.897-5.335 11.9-11.894a11.83 11.83 0 00-3.415-8.414" />
+  </svg>
+);
+
+const AboutPage = ({ onBack, sectionId = "" }) => {
+  useEffect(() => {
+    if (sectionId) {
+      const element = document.getElementById(sectionId);
+      if (element) element.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [sectionId]);
+
+  return (
+    <div className="min-h-screen bg-white animate-fade-in pb-10 md:pb-20">
+      <div className="sticky top-0 bg-white/95 backdrop-blur-md z-10 px-4 md:px-6 py-4 md:py-6 border-b border-gray-100 flex items-center gap-3 md:gap-4">
+        <button onClick={onBack} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors"><ArrowLeft size={18} className="md:size-20"/></button>
+        <h2 className="text-lg md:text-xl font-black text-[#002D5A] google-sans-header">À Propos d'AFRI-TECH</h2>
+      </div>
+
+      <div className="max-w-4xl mx-auto px-4 md:px-6 mt-8 md:mt-12 space-y-16 md:space-y-24">
+        {/* Header Section */}
+        <section className="text-center space-y-4 md:space-y-6">
+          <div className="flex justify-center mb-4 md:mb-6">
+            <div className="w-16 h-16 md:w-20 md:h-20 bg-[#002D5A] rounded-2xl md:rounded-3xl flex items-center justify-center text-[#D0A050] shadow-2xl">
+              <Globe className="size-10 md:size-12" />
+            </div>
+          </div>
+          <h1 className="text-3xl md:text-5xl font-black text-[#002D5A] tracking-tighter leading-tight">Votre pont technologique mondial</h1>
+          <p className="text-base md:text-xl text-gray-500 leading-relaxed max-w-2xl mx-auto">
+            AFRI-TECH révolutionne l'importation en Afrique en combinant sourcing premium, logistique transparente et service client d'excellence.
+          </p>
+        </section>
+
+        {/* 1. Processus Importation */}
+        <section id="processus" className="space-y-6 md:space-y-8 scroll-mt-24 md:scroll-mt-32">
+          <div className="flex items-center gap-3 md:gap-4">
+            <div className="w-10 h-10 md:w-12 md:h-12 bg-orange-50 rounded-xl md:rounded-2xl flex items-center justify-center text-[#D0A050]">
+              <Plane className="size-5 md:size-6" />
+            </div>
+            <h2 className="text-2xl md:text-3xl font-black text-[#002D5A]">Processus d'Importation</h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
+            <div className="bg-gray-50 p-6 md:p-8 rounded-[1.5rem] md:rounded-[2rem] border border-gray-100">
+              <h4 className="font-bold text-base md:text-lg mb-2 md:mb-4 text-[#D0A050]">1. Sélection Rigoureuse</h4>
+              <p className="text-sm md:text-base text-gray-600">Nous travaillons en direct avec les usines et distributeurs agréés aux USA, Europe et Asie pour garantir l'authenticité.</p>
+            </div>
+            <div className="bg-gray-50 p-6 md:p-8 rounded-[1.5rem] md:rounded-[2rem] border border-gray-100">
+              <h4 className="font-bold text-base md:text-lg mb-2 md:mb-4 text-[#D0A050]">2. Logistique Hybride</h4>
+              <p className="text-sm md:text-base text-gray-600">Le client choisit son mode de transport. L'avion pour l'urgence (7-15j) ou le bateau pour l'économie (30-45j).</p>
+            </div>
+            <div className="bg-gray-50 p-6 md:p-8 rounded-[1.5rem] md:rounded-[2rem] border border-gray-100 md:col-span-2">
+              <h4 className="font-bold text-base md:text-lg mb-2 md:mb-4 text-[#D0A050]">3. Formalités Douanières</h4>
+              <p className="text-sm md:text-base text-gray-600">Tous nos prix incluent les frais de dédouanement. Pas de mauvaises surprises à l'arrivée : vous payez le prix affiché.</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Suivi de Commande */}
+        <section id="suivi" className="space-y-6 md:space-y-8 scroll-mt-24 md:scroll-mt-32">
+          <div className="flex items-center gap-3 md:gap-4">
+            <div className="w-10 h-10 md:w-12 md:h-12 bg-orange-50 rounded-xl md:rounded-2xl flex items-center justify-center text-[#D0A050]">
+              <History className="size-5 md:size-6" />
+            </div>
+            <h2 className="text-2xl md:text-3xl font-black text-[#002D5A]">Suivi de Commande</h2>
+          </div>
+          <div className="bg-[#002D5A] p-6 md:p-10 rounded-[1.5rem] md:rounded-[2.5rem] text-white shadow-2xl relative overflow-hidden">
+             <div className="absolute top-0 right-0 w-48 md:w-64 h-48 md:h-64 bg-white/5 rounded-full -mr-24 -mt-24 md:-mr-32 md:-mt-32" />
+             <div className="relative z-10 space-y-6">
+                <p className="text-base md:text-lg text-blue-100">Transparence totale sur votre colis. Recevez des notifications à chaque étape clé : Départ, Transit Douane, Prêt pour retrait.</p>
+                <div className="flex flex-col sm:flex-row gap-3 md:gap-4">
+                   <button className="bg-[#D0A050] text-[#002D5A] px-6 md:px-8 py-3.5 md:py-4 rounded-xl md:rounded-2xl font-black flex items-center justify-center gap-2 transition-all hover:scale-105 text-sm md:text-base">
+                     SUIVRE MON COLIS <ArrowRight size={18} className="md:size-20"/>
+                   </button>
+                   <button className="bg-white/10 px-6 md:px-8 py-3.5 md:py-4 rounded-xl md:rounded-2xl font-bold flex items-center justify-center gap-2 border border-white/10 text-sm md:text-base">
+                     <WhatsAppIcon className="size-5 md:size-6"/> LOGISTIQUE WHATSAPP
+                   </button>
+                </div>
+             </div>
+          </div>
+        </section>
+
+        {/* Mentions Légales */}
+        <section id="legal" className="space-y-6 md:space-y-8 scroll-mt-24 md:scroll-mt-32 border-t border-gray-100 pt-12 md:pt-16">
+          <div className="flex items-center gap-3 md:gap-4">
+            <div className="w-10 h-10 md:w-12 md:h-12 bg-orange-50 rounded-xl md:rounded-2xl flex items-center justify-center text-[#D0A050]">
+              <ShieldCheck className="size-5 md:size-6" />
+            </div>
+            <h2 className="text-2xl md:text-3xl font-black text-[#002D5A]">Mentions Légales</h2>
+          </div>
+          <div className="space-y-6 text-sm md:text-base text-gray-600">
+            <div>
+              <h4 className="font-bold text-[#002D5A] mb-2 uppercase text-xs tracking-widest">Garantie Qualité</h4>
+              <p>Chaque produit est inspecté avant expédition. Les équipements bénéficient d'une garantie SAV locale de 12 mois.</p>
+            </div>
+            <div>
+              <h4 className="font-bold text-[#002D5A] mb-2 uppercase text-xs tracking-widest">Retours</h4>
+              <p>Échange standard ou remboursement sous 7 jours en cas de non-conformité.</p>
+            </div>
+            <p className="text-[10px] pt-4 italic">AFRI-TECH GLOBAL SARL - RCCM ABJ-2024-B-XXXX.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};
+
+const ProductDetail = ({ product, onBack, onAddToCart }) => {
+  const [option, setOption] = useState('AVION');
+  const isOrder = product.type_dispo === 'COMMANDE';
+  const finalPrice = isOrder ? (option === 'AVION' ? product.prix_avion : product.prix_bateau) : product.prix_standard;
+
+  return (
+    <div className="min-h-screen bg-white animate-fade-in pb-10">
+      <div className="sticky top-0 bg-white/95 backdrop-blur-md z-10 px-4 md:px-6 py-3 md:py-4 flex items-center justify-between border-b border-gray-100">
+        <button onClick={onBack} className="p-2 bg-gray-100 rounded-full"><ArrowLeft size={18} className="md:size-20"/></button>
+        <span className="font-bold text-sm md:text-base text-[#002D5A]">Fiche Produit</span>
+        <div className="w-10" /> 
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-8 grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
+        <div className="rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden bg-gray-50 border border-gray-100 shadow-xl relative">
+          <img src={product.image_url} alt={product.nom} className="w-full aspect-square object-cover" />
+          <div style={{ backgroundColor: COLORS.gold }} className="absolute bottom-4 left-4 md:bottom-6 md:left-6 text-[#002D5A] px-3 md:px-4 py-1.5 md:py-2 rounded-lg md:rounded-xl text-[8px] md:text-[10px] font-black shadow-lg uppercase tracking-widest">
+            PRODUIT CERTIFIÉ
+          </div>
+        </div>
+
+        <div className="space-y-6 md:space-y-8">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span style={{ color: COLORS.gold }} className="text-[10px] font-black uppercase tracking-[0.2em]">{product.categorie}</span>
+              <span className="h-[2px] w-6 md:w-8 bg-[#D0A050]"></span>
+            </div>
+            <h1 className="text-3xl md:text-4xl font-black text-[#002D5A] leading-tight">{product.nom}</h1>
+          </div>
+
+          <p className="text-sm md:text-lg text-gray-500 leading-relaxed">{product.description}</p>
+
+          <div style={{ backgroundColor: COLORS.deepBlue }} className="p-6 md:p-8 rounded-[1.5rem] md:rounded-[2.5rem] space-y-6 shadow-2xl">
+            <h3 style={{ color: COLORS.gold }} className="font-bold uppercase tracking-widest text-[10px] md:text-xs flex items-center gap-2">
+              <Truck size={14} className="md:size-16"/> Options Logistiques
+            </h3>
+            
+            {isOrder ? (
+              <div className="grid grid-cols-2 gap-3 md:gap-4">
+                <button 
+                  onClick={() => setOption('AVION')} 
+                  className={`p-3 md:p-4 rounded-xl md:rounded-2xl border-2 transition-all flex flex-col items-center gap-1.5 md:gap-2 ${option === 'AVION' ? 'border-[#D0A050] bg-[#004080]' : 'border-white/10 bg-white/5'}`}
+                >
+                  <Plane className={`${option === 'AVION' ? 'text-white' : 'text-gray-400'} size-5 md:size-6`} />
+                  <span className={`text-[10px] md:text-xs font-bold ${option === 'AVION' ? 'text-white' : 'text-gray-400'}`}>AVION</span>
+                  <span className="text-[8px] md:text-[10px] text-gray-500">{product.delai_avion}</span>
+                </button>
+                <button 
+                  onClick={() => setOption('BATEAU')} 
+                  className={`p-3 md:p-4 rounded-xl md:rounded-2xl border-2 transition-all flex flex-col items-center gap-1.5 md:gap-2 ${option === 'BATEAU' ? 'border-[#D0A050] bg-[#004080]' : 'border-white/10 bg-white/5'}`}
+                >
+                  <Ship className={`${option === 'BATEAU' ? 'text-white' : 'text-gray-400'} size-5 md:size-6`} />
+                  <span className={`text-[10px] md:text-xs font-bold ${option === 'BATEAU' ? 'text-white' : 'text-gray-400'}`}>BATEAU</span>
+                  <span className="text-[8px] md:text-[10px] text-gray-500">{product.delai_bateau}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 md:gap-3 text-green-400 font-bold bg-white/5 p-4 rounded-xl md:rounded-2xl border border-white/10 text-xs md:text-sm">
+                <CheckCircle size={18} className="md:size-20" />
+                <span>Disponible Immédiatement</span>
+              </div>
+            )}
+
+            <div className="pt-4 md:pt-6 border-t border-white/10">
+              <span className="text-gray-400 text-[10px] md:text-xs uppercase font-bold tracking-widest">Coût Total</span>
+              <p style={{ color: COLORS.gold }} className="text-3xl md:text-4xl font-black mt-1">
+                {finalPrice?.toLocaleString()} <span className="text-xs md:text-sm">FCFA</span>
+              </p>
+            </div>
+          </div>
+
+          <button 
+            onClick={() => onAddToCart(product, isOrder ? option : 'STOCK')}
+            style={{ backgroundColor: COLORS.gold }}
+            className="w-full text-[#002D5A] font-black py-5 md:py-6 rounded-xl md:rounded-2xl flex items-center justify-center gap-2 md:gap-3 shadow-xl shadow-orange-100 transition-all active:scale-95 hover:brightness-105 text-sm md:text-base"
+          >
+            <ShoppingBag size={20} className="md:size-22" /> AJOUTER AU PANIER
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const Footer = ({ onInfoClick }) => (
+  <footer style={{ backgroundColor: COLORS.deepBlue }} className="text-white px-6 py-12 md:py-16 mt-12 md:mt-20 rounded-t-[2rem] md:rounded-t-[3rem] border-t border-white/5">
+    <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-10 md:gap-12">
+      <div className="space-y-4 md:space-y-6">
+        <h2 className="text-2xl md:text-3xl font-black tracking-tighter">AFRI-TECH</h2>
+        <p className="text-gray-400 text-xs md:text-sm leading-relaxed max-w-xs">Solution d'importation premium. Produits authentiques garantis et livrés chez vous.</p>
+        <div className="flex gap-4">
+          <div className="p-2 bg-white/5 rounded-full hover:bg-[#D0A050] hover:text-[#002D5A] cursor-pointer transition-all"><Facebook size={18}/></div>
+          <div className="p-2 bg-white/5 rounded-full hover:bg-[#D0A050] hover:text-[#002D5A] cursor-pointer transition-all"><Instagram size={18}/></div>
+        </div>
+      </div>
+      <div>
+        <h4 style={{ color: COLORS.gold }} className="font-bold mb-4 md:mb-6 uppercase text-[10px] md:text-xs tracking-widest">Informations</h4>
+        <ul className="space-y-2 md:space-y-3 text-xs md:text-sm text-gray-400">
+          <li onClick={() => onInfoClick('suivi')} className="hover:text-white transition-colors cursor-pointer flex items-center gap-2 md:gap-3"><History size={16}/> Suivi de Commande</li>
+          <li onClick={() => onInfoClick('processus')} className="hover:text-white transition-colors cursor-pointer flex items-center gap-2 md:gap-3"><Plane size={16}/> Processus Importation</li>
+          <li onClick={() => onInfoClick('legal')} className="hover:text-white transition-colors cursor-pointer flex items-center gap-2 md:gap-3"><ShieldCheck size={16}/> Mentions Légales & SAV</li>
+          <li onClick={() => onInfoClick('')} className="hover:text-white transition-colors cursor-pointer flex items-center gap-2 md:gap-3"><User size={16}/> À Propos de nous</li>
+        </ul>
+      </div>
+      <div className="hidden sm:block">
+        <h4 style={{ color: COLORS.gold }} className="font-bold mb-4 md:mb-6 uppercase text-[10px] md:text-xs tracking-widest">Catalogues</h4>
+        <ul className="space-y-2 md:space-y-3 text-xs md:text-sm text-gray-400">
+          <li className="hover:text-white transition-colors cursor-pointer">Machine agricole</li>
+          <li className="hover:text-white transition-colors cursor-pointer">Électronique de pointe</li>
+          <li className="hover:text-white transition-colors cursor-pointer">Instruments de musique</li>
+        </ul>
+      </div>
+    </div>
+    <div className="mt-12 md:mt-16 pt-8 border-t border-white/5 text-center text-[8px] md:text-[10px] text-gray-500 tracking-[0.3em] md:tracking-[0.4em] uppercase">
+      © 2024 AFRI-TECH GROUP . L'EXCELLENCE SANS FRONTIÈRES
+    </div>
+  </footer>
+);
+
+// --- APP PRINCIPALE ---
+
+function AppContent() {
+  const [cart, setCart] = useState([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [activeCategory, setActiveCategory] = useState("Tout");
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [aboutView, setAboutView] = useState(null); // { sectionId: string }
+  const [search, setSearch] = useState('');
+  const [priceSort, setPriceSort] = useState('none');
+
+  const handleAddToCart = (product, mode) => {
+    let finalPrice = product.prix_standard;
+    if (mode === 'AVION') finalPrice = product.prix_avion;
+    if (mode === 'BATEAU') finalPrice = product.prix_bateau;
+    setCart([...cart, { ...product, mode, finalPrice, cartId: Date.now() }]);
+    setIsCartOpen(true);
+  };
+
+  const processedProducts = useMemo(() => {
+    let result = MOCK_PRODUCTS.filter(p => {
+      const matchCat = activeCategory === "Tout" || p.categorie === activeCategory;
+      const matchSearch = p.nom.toLowerCase().includes(search.toLowerCase());
+      return matchCat && matchSearch;
+    });
+    if (priceSort !== 'none') {
+      result.sort((a, b) => {
+        const pA = a.prix_standard || a.prix_bateau;
+        const pB = b.prix_standard || b.prix_bateau;
+        return priceSort === 'asc' ? pA - pB : pB - pA;
+      });
+    }
+    return result;
+  }, [activeCategory, search, priceSort]);
+
+  if (aboutView !== null) return <AboutPage sectionId={aboutView} onBack={() => setAboutView(null)} />;
+  if (selectedProduct) return <ProductDetail product={selectedProduct} onBack={() => setSelectedProduct(null)} onAddToCart={handleAddToCart} />;
+
+  return (
+    <div className="min-h-screen bg-white font-sans text-gray-900 selection:bg-orange-100">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Product+Sans:wght@400;700&display=swap');
+        
+        .google-sans-cat {
+          font-family: 'Product Sans', 'Google Sans', sans-serif;
+          font-weight: 700;
+          letter-spacing: -0.02em;
+        }
+
+        .google-sans-header {
+           font-family: 'Product Sans', sans-serif;
+           font-weight: 700;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes slide-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes bounce-subtle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+        .animate-slide-in { animation: slide-in 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-slide-in-left { animation: slide-in-left 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-fade-in { animation: fade-in 0.6s ease-out; }
+        .animate-bounce-subtle { animation: bounce-subtle 4s infinite ease-in-out; }
+      `}</style>
+
+      {/* Header Premium */}
+      <header className="bg-white/95 backdrop-blur-xl sticky top-0 z-50 px-4 md:px-6 py-3 md:py-4 flex items-center justify-between border-b border-gray-50 shadow-sm">
+        <div className="flex items-center gap-3 md:gap-6">
+          <button onClick={() => setIsMenuOpen(true)} className="p-2.5 md:p-3 bg-gray-50 rounded-full hover:bg-gray-100 transition-colors"><Menu className="w-[20px] h-[20px] md:w-[22px] md:h-[22px]" /></button>
+          
+          <div className="flex flex-col cursor-pointer" onClick={() => setActiveCategory("Tout")}>
+             <div className="flex items-center gap-1.5 md:gap-2">
+                <div style={{ backgroundColor: COLORS.deepBlue }} className="w-6 h-6 md:w-8 md:h-8 rounded md:rounded-lg flex items-center justify-center text-[#D0A050] font-black italic shadow-md text-xs md:text-sm">A</div>
+                <h1 className="text-base md:text-xl font-black tracking-tighter text-[#002D5A] google-sans-header">AFRI-TECH</h1>
+             </div>
+            <span style={{ color: COLORS.gold }} className="text-[7px] md:text-[9px] font-black uppercase tracking-[0.2em] md:tracking-[0.3em] mt-0.5 ml-8 md:ml-10">L'Excellence Importée</span>
+          </div>
+        </div>
+        
+        <div className="flex items-center gap-2 md:gap-4">
+          <button onClick={() => setIsCartOpen(true)} style={{ backgroundColor: COLORS.deepBlue }} className="relative p-2.5 md:p-3 text-white rounded-full shadow-lg transition-all active:scale-95">
+            <ShoppingBag className="w-[18px] h-[18px] md:w-[20px] md:h-[20px]" />
+            {cart.length > 0 && <span style={{ backgroundColor: COLORS.gold }} className="absolute -top-1 -right-1 text-[#002D5A] text-[9px] md:text-[10px] font-black w-4 h-4 md:w-5 md:h-5 rounded-full flex items-center justify-center border-2 border-white shadow-sm">{cart.length}</span>}
+          </button>
+        </div>
+      </header>
+
+      {/* Barre de Catégories Horizontale */}
+      <div className="bg-white border-b border-gray-50 px-4 md:px-6 sticky top-[57px] md:top-[73px] z-40">
+        <div className="max-w-7xl mx-auto relative">
+          <div className="flex gap-6 md:gap-10 overflow-x-auto no-scrollbar py-4 md:py-6 scroll-smooth">
+            {CATEGORIES.map(cat => (
+              <button 
+                key={cat} 
+                onClick={() => setActiveCategory(cat)}
+                className={`relative whitespace-nowrap text-xs md:text-sm google-sans-cat transition-all ${activeCategory === cat ? 'text-[#002D5A]' : 'text-gray-400 hover:text-[#D0A050]'}`}
+              >
+                {cat}
+                {activeCategory === cat && <div style={{ backgroundColor: COLORS.gold }} className="absolute -bottom-2 left-0 right-0 h-1 md:h-1.5 rounded-full" />}
               </button>
             ))}
+            <div className="min-w-[20px]" />
+          </div>
+          <div className="absolute top-0 right-0 h-full w-12 md:w-16 bg-gradient-to-l from-white to-transparent pointer-events-none flex items-center justify-end">
+            <ChevronRight className="text-gray-200 w-[12px] h-[12px] md:w-[14px] md:h-[14px]" />
           </div>
         </div>
       </div>
 
-      {/* MAIN CONTENT */}
-      <main className="pt-40 pb-20 px-6 max-w-7xl mx-auto">
-        
-        {view === 'home' && (
-          <div className="animate-in fade-in duration-700">
-            {/* HERO NÉO-BENTO */}
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-20">
-              <div className="lg:col-span-8 bg-[#1E3A8A] border-8 border-black p-12 md:p-20 text-white rounded-[4rem] shadow-[20px_20px_0px_#F97316] relative overflow-hidden rotate-1">
-                <div className="relative z-10">
-                  <div className="bg-[#FACC15] text-black border-4 border-black px-6 py-2 w-fit font-black uppercase italic rounded-xl mb-8 -rotate-2">
-                    ARRIVAGE DIRECT ⚡️
-                  </div>
-                  <h1 className="text-6xl md:text-[8rem] font-black leading-[0.8] mb-12 tracking-tighter uppercase italic">
-                    PAS DE BLA<br/>BLA. QUE DU <br/><span className="text-[#FACC15]">LOURD.</span>
-                  </h1>
-                  <button onClick={() => setView('shop')} className="bg-[#EF4444] text-white border-4 border-black px-12 py-6 rounded-3xl text-xl font-black uppercase shadow-[8px_8px_0px_#000] hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all flex items-center gap-4 group">
-                    <span>EXPLORER LE SHOP</span> <ArrowRight size={32} />
-                  </button>
-                </div>
-                <Zap className="absolute -bottom-10 -right-10 text-white/5 w-80 h-80 rotate-12" />
-              </div>
-              
-              <div className="lg:col-span-4 bg-[#FACC15] border-8 border-black p-10 rounded-[4rem] shadow-[15px_15px_0px_#1E3A8A] flex flex-col justify-center text-center -rotate-1">
-                 <Trophy size={80} className="mx-auto mb-6 text-[#1E3A8A] animate-bounce" />
-                 <h2 className="text-4xl font-black uppercase italic mb-4 leading-none">ÉLU SHOP DE L'ANNÉE</h2>
-                 <p className="font-bold text-lg">Qualité Elite certifiée par nos experts.</p>
-              </div>
-            </section>
-
-            {/* CATEGORIES BENTO */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-8 mb-24">
-              {categories.map((c, idx) => {
-                const IconComp = ICON_MAP[c.icon_name] || Zap;
-                return (
-                  <button 
-                    key={c.id} 
-                    onClick={() => {setActiveCategory(c.id.toString()); setView('shop');}}
-                    className={`group p-10 border-4 border-[#1E3A8A] rounded-[3rem] shadow-[8px_8px_0px_#1E3A8A] transition-all bg-white ${idx % 2 === 0 ? 'rotate-2' : '-rotate-2'}`}
-                  >
-                    <div className="flex flex-col items-center gap-6">
-                      <div className={`w-20 h-20 rounded-3xl bg-slate-50 border-4 border-[#1E3A8A] flex items-center justify-center text-[#1E3A8A] group-hover:bg-[#FACC15] transition-colors shadow-inner`}>
-                        <IconComp size={32} strokeWidth={2.5} />
-                      </div>
-                      <span className="font-black text-xs uppercase tracking-widest text-center">{c.name}</span>
-                    </div>
-                  </button>
-                );
-              })}
+      {/* Main View */}
+      <main className="px-4 md:px-6 pt-8 md:pt-12 max-w-7xl mx-auto">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 md:gap-8 mb-8 md:mb-12">
+          <div className="max-w-xl">
+            <div className="flex items-center gap-2 md:gap-3 mb-2 md:mb-3">
+              <div style={{ backgroundColor: COLORS.gold }} className="h-[2px] w-8 md:w-12" />
+              <span style={{ color: COLORS.gold }} className="text-[8px] md:text-[10px] font-black uppercase tracking-[0.3em] md:tracking-[0.4em]">Arrivages Directs</span>
             </div>
+            <h2 className="text-3xl md:text-5xl font-black text-[#002D5A] leading-tight google-sans-header">{activeCategory}</h2>
           </div>
-        )}
 
-        {view === 'shop' && (
-          <div className="animate-in slide-in-from-bottom-5">
-            <div className="flex flex-col md:flex-row md:items-end justify-between mb-24 gap-12">
-              <div className="bg-white border-8 border-[#1E3A8A] p-10 rounded-[4rem] shadow-[15px_15px_0px_#F97316] -rotate-1">
-                <h2 className="text-6xl md:text-8xl font-black uppercase italic tracking-tighter leading-none">
-                  {activeCategory === 'all' ? 'LE SHOP' : categories.find(c => c.id.toString() === activeCategory)?.name}
-                </h2>
-              </div>
-              
-              <div className="flex flex-wrap gap-4 bg-white p-4 border-4 border-[#1E3A8A] rounded-[2.5rem] shadow-[8px_8px_0px_#1E3A8A]">
-                <button onClick={() => setActiveCategory('all')} className={`px-10 py-4 rounded-3xl text-xs font-black uppercase tracking-widest transition-all ${activeCategory === 'all' ? 'bg-[#1E3A8A] text-white' : 'hover:bg-slate-50'}`}>Tout</button>
-                {categories.map(c => (
-                  <button key={c.id} onClick={() => setActiveCategory(c.id.toString())} className={`px-10 py-4 rounded-3xl text-xs font-black uppercase tracking-widest transition-all ${activeCategory === c.id.toString() ? 'bg-[#F97316] text-white shadow-lg' : 'hover:bg-slate-50'}`}>{c.name}</button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-16">
-              {filteredProducts.map((p, idx) => (
-                <div 
-                  key={p.id} 
-                  className={`group cursor-pointer border-4 border-[#1E3A8A] p-6 rounded-[3.5rem] shadow-[12px_12px_0px_#1E3A8A] transition-all hover:translate-x-1 hover:translate-y-1 hover:shadow-none bg-white ${idx % 2 === 0 ? 'rotate-1' : '-rotate-1'}`}
-                  onClick={() => { setSelectedProduct(p); setView('product'); window.scrollTo(0,0); }}
-                >
-                  <div className="aspect-[4/5] rounded-[2.5rem] overflow-hidden bg-slate-100 border-4 border-[#1E3A8A] mb-8 relative">
-                    <img src={p.image_url} className="w-full h-full object-cover group-hover:scale-125 transition-transform duration-1000" alt={p.name} />
-                    <div className="absolute top-6 left-6 flex flex-col gap-3">
-                      {p.status === 'commande' && (
-                        <div className="bg-[#F97316] text-white px-5 py-2 border-2 border-[#1E3A8A] rounded-full text-[10px] font-black uppercase tracking-widest shadow-[4px_4px_0px_#1E3A8A] rotate-[-5deg]">COMMANDE 🚚</div>
-                      )}
-                      {p.discount && (
-                        <div className="bg-[#EF4444] text-white px-5 py-2 border-2 border-[#1E3A8A] rounded-full text-[10px] font-black uppercase tracking-widest shadow-[4px_4px_0px_#1E3A8A] rotate-[5deg] animate-pulse">OFFRE -{p.discount}%</div>
-                      )}
-                    </div>
-                    {/* Live Stock Indicator */}
-                    <div className="absolute bottom-6 left-6 bg-white border-4 border-[#1E3A8A] px-4 py-2 rounded-2xl shadow-lg flex items-center gap-2">
-                       <div className="w-2 h-2 bg-red-600 rounded-full animate-ping" />
-                       <span className="text-[10px] font-black uppercase">Plus que {p.stock_qty} !</span>
-                    </div>
-                  </div>
-                  <div className="flex justify-between items-start">
-                    <div className="max-w-[70%]">
-                      <h3 className="font-black text-3xl mb-2 tracking-tighter uppercase italic line-clamp-1">{p.name}</h3>
-                      <span className="text-4xl font-black tracking-tighter">{p.discount ? Math.round(p.price * (1 - p.discount/100)) : p.price}€</span>
-                    </div>
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); toggleWishlist(p.id); }}
-                      className={`p-4 border-4 border-[#1E3A8A] rounded-2xl transition-all shadow-[4px_4px_0px_#1E3A8A] active:shadow-none active:translate-x-1 ${wishlist.includes(p.id) ? 'bg-[#EF4444] text-white shadow-none translate-x-1 translate-y-1' : 'bg-white text-slate-300'}`}
-                    >
-                      <Heart size={28} fill={wishlist.includes(p.id) ? "currentColor" : "none"} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {view === 'product' && selectedProduct && (
-          <div className="animate-in fade-in duration-700">
+          <div className="flex items-center gap-2 p-1 bg-gray-50 rounded-xl md:rounded-2xl border border-gray-100 self-start lg:self-auto overflow-x-auto no-scrollbar max-w-full">
             <button 
-              onClick={() => setView('shop')} 
-              className="mb-12 flex items-center gap-4 bg-white border-4 border-[#1E3A8A] px-8 py-4 rounded-full font-black uppercase text-sm shadow-[6px_6px_0px_#1E3A8A] hover:translate-x-1 hover:shadow-none transition-all group"
+              onClick={() => setPriceSort(priceSort === 'asc' ? 'none' : 'asc')}
+              className={`whitespace-nowrap flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-1.5 md:py-2 rounded-lg md:rounded-xl text-[8px] md:text-[10px] font-black transition-all ${priceSort === 'asc' ? 'bg-[#002D5A] text-white shadow-lg' : 'text-gray-400'}`}
             >
-              <ArrowRight className="rotate-180 w-6 h-6 group-hover:-translate-x-4 transition-transform" /> <span>RETOUR AUX PÉPITES</span>
+              <TrendingUp className="w-[12px] h-[12px] md:w-[14px] md:h-[14px]" /> PRIX CROISSANT
             </button>
-            
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-24 items-start bg-white border-[10px] border-[#1E3A8A] p-12 md:p-24 rounded-[6rem] shadow-[25px_25px_0px_#FACC15] relative overflow-hidden">
-              <Zap className="absolute top-[-50px] right-[-50px] text-[#1E3A8A]/5 w-80 h-80 rotate-12" />
-              
-              {/* IMAGE XL STYLE ALIBABA */}
-              <div className="lg:col-span-7 space-y-12">
-                <div className="aspect-square rounded-[4rem] overflow-hidden bg-slate-50 border-[10px] border-[#1E3A8A] shadow-[15px_15px_0px_#F97316] relative group rotate-1">
-                  <img src={selectedProduct.image_url} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000" alt={selectedProduct.name} />
-                  {selectedProduct.discount && (
-                    <div className="absolute top-12 right-12 bg-[#EF4444] text-white font-black py-10 px-14 border-8 border-[#1E3A8A] rounded-full shadow-2xl rotate-12 animate-bounce text-6xl italic tracking-tighter">
-                      -{selectedProduct.discount}%
-                    </div>
-                  )}
-                </div>
-                <div className="grid grid-cols-4 gap-8">
-                  {[1,2,3,4].map(i => (
-                    <div key={i} className="aspect-square rounded-[2rem] bg-white border-4 border-[#1E3A8A] overflow-hidden hover:rotate-3 transition-all cursor-pointer shadow-[6px_6px_0px_#1E3A8A]">
-                      <img src={selectedProduct.image_url} className="w-full h-full object-cover opacity-60 hover:opacity-100 rotate-6" alt="Zoom" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* INFOS PRODUIT STYLE ALIBABA XXL */}
-              <div className="lg:col-span-5 flex flex-col h-full pt-10">
-                <div className="mb-16">
-                  <div className="flex items-center gap-4 text-[#F97316] font-black uppercase text-sm mb-12 bg-orange-100 border-4 border-[#1E3A8A] px-6 py-3 rounded-2xl w-fit -rotate-2">
-                    <ShieldCheck size={28} /> <span>CERTIFIÉ ÉLITE BOOM</span>
-                  </div>
-                  <h1 className="text-7xl md:text-[9rem] font-black text-[#1E3A8A] mb-12 leading-[0.75] tracking-tighter uppercase italic break-words">{selectedProduct.name}</h1>
-                  
-                  <div className="bg-[#1E3A8A] text-white p-12 rounded-[4rem] shadow-[12px_12px_0px_#FACC15] mb-16 flex items-center justify-between rotate-1">
-                    <span className="text-8xl md:text-[10rem] font-black tracking-tighter leading-none text-[#FACC15]">
-                      {selectedProduct.discount ? Math.round(selectedProduct.price * (1 - selectedProduct.discount/100)) : selectedProduct.price}€
-                    </span>
-                    <button onClick={() => shareOnWhatsApp(selectedProduct)} className="p-6 bg-white/10 rounded-full hover:bg-white/20 transition-all">
-                      <Share2 size={48} className="text-[#FACC15]" />
-                    </button>
-                  </div>
-                  
-                  <p className="text-slate-700 text-4xl font-black uppercase italic mb-16 leading-tight">"{selectedProduct.description || "Un article d'exception sourcé exclusivement pour la communauté."}"</p>
-                </div>
-
-                {/* Specs Bento Style */}
-                <div className="space-y-6 mb-20 bg-slate-50 p-12 rounded-[4rem] border-8 border-[#1E3A8A] shadow-inner relative">
-                  <div className="absolute top-[-30px] left-12 bg-[#FACC15] border-4 border-[#1E3A8A] px-8 py-3 rounded-2xl font-black text-sm uppercase italic shadow-lg -rotate-2">FICHE TECHNIQUE</div>
-                  <div className="grid grid-cols-1 gap-6">
-                    {Object.entries(selectedProduct.specs || {"Qualité": "Elite Plus", "Origine": "Import Global", "État": "Vérifié"}).map(([k, v], i) => (
-                      <div key={i} className="flex items-center justify-between p-6 bg-white border-4 border-[#1E3A8A] rounded-[2.5rem] shadow-[6px_6px_0px_#1E3A8A] transform hover:rotate-1 transition-transform">
-                        <span className="font-black uppercase text-xs tracking-widest text-slate-400">{k}</span>
-                        <span className="font-black text-[#1E3A8A] uppercase italic text-2xl tracking-tighter">{v}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-8">
-                  <button 
-                    onClick={() => handleContact('wa', selectedProduct)}
-                    className="bg-[#25D366] text-white py-10 border-8 border-black rounded-[3.5rem] font-black uppercase tracking-widest text-2xl flex items-center justify-center gap-8 shadow-[12px_12px_0px_#000] hover:translate-x-2 hover:translate-y-2 hover:shadow-none transition-all group"
-                  >
-                    <MessageCircle size={40} className="group-hover:rotate-12 transition-transform" />
-                    <span>NÉGOCIER SUR WHATSAPP</span>
-                  </button>
-                  <button 
-                    onClick={() => handleContact('mail', selectedProduct)}
-                    className="bg-white text-[#1E3A8A] py-10 border-8 border-[#1E3A8A] rounded-[3.5rem] font-black uppercase tracking-widest text-2xl flex items-center justify-center gap-8 shadow-[12px_12px_0px_#1E3A8A] hover:translate-x-2 hover:translate-y-2 hover:shadow-none transition-all group"
-                  >
-                    <Mail size={40} className="group-hover:scale-110 transition-transform" />
-                    <span>DEVIS PAR EMAIL</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {view === 'profile' && user && (
-          <div className="animate-in zoom-in duration-500 max-w-4xl mx-auto">
-            <div className="bg-white border-[10px] border-[#1E3A8A] p-12 md:p-32 rounded-[6rem] shadow-[30px_30px_0px_#F97316] relative overflow-hidden">
-              <div className="relative z-10 text-center">
-                <div className="w-48 h-48 bg-[#FACC15] border-[8px] border-[#1E3A8A] rounded-[3rem] mx-auto flex items-center justify-center text-[#1E3A8A] text-8xl font-black shadow-[15px_15px_0px_#1E3A8A] mb-16 rotate-12">
-                  {user.full_name?.[0] || 'U'}
-                </div>
-                <h2 className="text-7xl md:text-[9rem] font-black uppercase tracking-tighter italic mb-12 leading-none">MON TRÉSOR<span className="text-[#EF4444]">!</span></h2>
-                <div className="bg-slate-50 border-8 border-[#1E3A8A] rounded-[3rem] p-12 mb-16 shadow-inner text-left rotate-[-1deg]">
-                  <p className="text-5xl font-black uppercase tracking-tighter mb-4">{user.full_name}</p>
-                  <p className="text-xl font-bold text-[#1E3A8A]/60 underline mb-10">{user.email}</p>
-                  <div className="flex items-center gap-6 text-[#EF4444] font-black uppercase text-xl">
-                    <Trophy size={40} fill="currentColor" /> <span>STATUT ELITE GOLD ⭐️</span>
-                  </div>
-                </div>
-                <button onClick={() => setUser(null)} className="px-16 py-8 bg-[#EF4444] text-white border-8 border-black rounded-full font-black uppercase text-xl shadow-[10px_10px_0px_#000] hover:shadow-none hover:translate-x-2 transition-all">DÉCONNEXION</button>
-              </div>
-              <Sparkles className="absolute -top-20 -left-20 text-[#FACC15]/20 w-96 h-96 animate-spin-slow" />
-            </div>
-          </div>
-        )}
-
-      </main>
-
-      {/* FOOTER RICHE & BRUTALISTE */}
-      <footer className="bg-white border-t-[10px] border-[#1E3A8A] pt-40 pb-24 px-10 mt-40 relative overflow-hidden">
-        <div className="container mx-auto max-w-7xl relative z-10">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-20 mb-32 border-b-8 border-slate-50 pb-32">
-            
-            {/* Colonne 1 : Marque */}
-            <div>
-              <div className="flex items-center gap-4 mb-12 bg-[#1E3A8A] text-white p-6 rounded-3xl w-fit shadow-[8px_8px_0px_#FACC15] -rotate-3">
-                <Zap size={32} fill="#FACC15" />
-                <span className="text-4xl font-black tracking-tighter uppercase italic">BOOM!</span>
-              </div>
-              <p className="text-slate-600 text-2xl font-black uppercase italic leading-tight mb-12">
-                "Le luxe mondial redéfini pour ton confort, sans les chichis."
-              </p>
-              <div className="flex gap-8">
-                {[Facebook, Instagram, Twitter].map((Icon, i) => (
-                  <button key={i} className="w-16 h-16 rounded-[1.5rem] bg-white border-4 border-[#1E3A8A] flex items-center justify-center text-[#1E3A8A] hover:bg-[#FACC15] hover:rotate-12 transition-all shadow-[6px_6px_0px_#1E3A8A]">
-                    <Icon size={28} />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Colonne 2 : Navigation */}
-            <div>
-              <h4 className="font-black text-[#1E3A8A] uppercase tracking-[0.4em] text-lg italic mb-12 border-b-8 border-[#FACC15] w-fit">NAVIGUER</h4>
-              <ul className="space-y-6 text-slate-800 font-black text-xl uppercase tracking-tighter italic">
-                <li onClick={() => setView('shop')} className="hover:text-[#F97316] cursor-pointer transition-all flex items-center gap-4 group"><ChevronRight size={24} className="group-hover:translate-x-2" /> Catalogue</li>
-                <li className="hover:text-[#F97316] cursor-pointer transition-all flex items-center gap-4 group"><ChevronRight size={24} className="group-hover:translate-x-2" /> Nouveautés</li>
-                <li className="hover:text-[#F97316] cursor-pointer transition-all flex items-center gap-4 group"><ChevronRight size={24} className="group-hover:translate-x-2" /> Offres VIP</li>
-              </ul>
-            </div>
-
-            {/* Colonne 3 : Support */}
-            <div>
-              <h4 className="font-black text-[#1E3A8A] uppercase tracking-[0.4em] text-lg italic mb-12 border-b-8 border-[#F97316] w-fit">BESOIN D'AIDE?</h4>
-              <ul className="space-y-6 text-slate-800 font-black text-xl uppercase tracking-tighter italic">
-                <li className="flex items-center gap-4 hover:text-[#25D366] cursor-pointer transition-all"><MessageCircle size={24}/> WhatsApp Direct</li>
-                <li className="flex items-center gap-4 hover:text-[#1E3A8A] cursor-pointer transition-all"><Mail size={24}/> hello@boom.com</li>
-                <li className="flex items-center gap-4 hover:text-slate-900 cursor-pointer transition-all text-sm"><HelpCircle size={24}/> Centre d'aide</li>
-              </ul>
-            </div>
-
-            {/* Colonne 4 : Newsletter */}
-            <div className="bg-[#1E3A8A]/5 p-12 rounded-[4rem] border-8 border-white shadow-[20px_20px_0px_#FACC15] relative overflow-hidden rotate-1">
-              <h4 className="font-black text-[#1E3A8A] uppercase tracking-widest text-lg mb-8 italic">NEWSLETTER</h4>
-              <p className="text-slate-500 text-lg mb-10 font-bold italic">Nos arrivages secrets...</p>
-              <div className="relative">
-                <input type="text" placeholder="TON EMAIL..." className="w-full bg-white border-4 border-[#1E3A8A] rounded-[2rem] py-6 px-8 text-lg font-black text-[#1E3A8A] placeholder-slate-300 outline-none focus:border-[#F97316] transition-all uppercase italic" />
-                <button className="absolute right-3 top-3 w-14 h-14 bg-[#1E3A8A] text-white rounded-full flex items-center justify-center hover:scale-110 transition-all shadow-xl">
-                  <Send size={24} />
-                </button>
-              </div>
-            </div>
-
-          </div>
-          
-          <div className="pt-10 flex flex-col md:flex-row justify-between items-center text-slate-400 text-sm font-black uppercase tracking-[0.6em]">
-            <p>© 2024 VIBRANT BOOM NETWORK • TOGO</p>
-            <p className="mt-8 md:mt-0 text-[#1E3A8A] animate-pulse">Designed for Legendz Only 🔥</p>
+            <button 
+              onClick={() => setPriceSort(priceSort === 'desc' ? 'none' : 'desc')}
+              className={`whitespace-nowrap flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-1.5 md:py-2 rounded-lg md:rounded-xl text-[8px] md:text-[10px] font-black transition-all ${priceSort === 'desc' ? 'bg-[#002D5A] text-white shadow-lg' : 'text-gray-400'}`}
+            >
+              <TrendingDown className="w-[12px] h-[12px] md:w-[14px] md:h-[14px]" /> PRIX DÉCROISSANT
+            </button>
           </div>
         </div>
-      </footer>
 
-      <style>{`
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        @keyframes fade-in { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
-        .animate-in { animation: fade-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .shadow-3xl { box-shadow: 0 60px 120px -30px rgba(0,0,0,0.15); }
-        .animate-spin-slow { animation: spin 15s linear infinite; }
-        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-      `}</style>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-10 pb-12 md:pb-20">
+          {processedProducts.map(product => (
+            <div 
+              key={product.id} 
+              onClick={() => setSelectedProduct(product)}
+              className="group bg-white rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border border-gray-100 shadow-sm hover:shadow-2xl transition-all duration-500 cursor-pointer"
+            >
+              <div className="relative aspect-square bg-gray-50 overflow-hidden">
+                <img src={product.image_url} alt={product.nom} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                <div className="absolute top-4 left-4 md:top-6 md:left-6">
+                  <span style={{ backgroundColor: product.type_dispo === 'STOCK' ? '#10B981' : COLORS.accentRed }} className="px-3 md:px-4 py-1.5 md:py-2 rounded-full text-[8px] md:text-[9px] font-black text-white uppercase tracking-widest shadow-lg">
+                    {product.type_dispo === 'STOCK' ? '• DISPONIBLE' : '• COMMANDE'}
+                  </span>
+                </div>
+              </div>
+              <div className="p-6 md:p-8">
+                <p style={{ color: COLORS.gold }} className="text-[8px] md:text-[10px] font-black uppercase tracking-[0.2em] mb-1.5 md:mb-2">{product.categorie}</p>
+                <h3 className="text-lg md:text-xl font-bold text-[#002D5A] group-hover:text-[#D0A050] transition-colors google-sans-header">{product.nom}</h3>
+                <div className="flex justify-between items-center mt-4 md:mt-6 pt-4 md:pt-6 border-t border-gray-50">
+                   <p className="text-xl md:text-2xl font-black text-[#002D5A]">
+                     {product.type_dispo === 'STOCK' ? `${product.prix_standard.toLocaleString()} FCFA` : `Dès ${product.prix_bateau.toLocaleString()} FCFA`}
+                   </p>
+                   <div style={{ backgroundColor: COLORS.gold }} className="p-3 md:p-4 text-[#002D5A] rounded-xl md:rounded-2xl lg:transform lg:translate-x-2 lg:opacity-0 group-hover:opacity-100 group-hover:translate-x-0 transition-all shadow-lg shadow-orange-100">
+                     <ArrowRight className="w-[18px] h-[18px] md:w-[20px] md:h-[20px]" />
+                   </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </main>
+
+      <Footer onInfoClick={(section) => setAboutView(section)} />
+
+      {/* Cart Overlay */}
+      {isCartOpen && (
+        <div className="fixed inset-0 bg-[#002D5A]/80 z-[200] flex justify-end backdrop-blur-sm animate-fade-in">
+          <div className="w-full sm:max-w-md bg-white h-full shadow-2xl animate-slide-in flex flex-col">
+             <div className="p-6 md:p-8 border-b flex justify-between items-center">
+               <h2 className="text-xl md:text-2xl font-black text-[#002D5A] google-sans-header">VOTRE PANIER</h2>
+               <button onClick={() => setIsCartOpen(false)} className="p-2.5 md:p-3 bg-gray-100 rounded-full"><X className="w-[18px] h-[18px] md:w-[20px] md:h-[20px]" /></button>
+             </div>
+             <div className="p-6 md:p-8 flex-1 overflow-y-auto space-y-6">
+                {cart.length === 0 ? (
+                  <div className="text-center py-20 text-gray-300 space-y-4">
+                    <ShoppingCart className="mx-auto opacity-10 size-14 md:size-16"/>
+                    <p className="uppercase font-black text-[10px] md:text-xs tracking-widest">Le panier est vide</p>
+                  </div>
+                ) : cart.map((item, i) => (
+                  <div key={i} className="flex gap-4 items-center bg-gray-50 p-3 md:p-4 rounded-3xl md:rounded-3xl border border-gray-100">
+                    <img src={item.image_url} className="w-14 h-14 md:w-16 md:h-16 rounded-xl md:rounded-2xl object-cover shadow-sm"/>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-xs md:text-sm text-[#002D5A] truncate">{item.nom}</p>
+                      <p style={{ color: COLORS.gold }} className="text-[10px] md:text-xs font-black">{item.finalPrice.toLocaleString()} FCFA</p>
+                    </div>
+                  </div>
+                ))}
+             </div>
+             {cart.length > 0 && (
+               <div className="p-6 md:p-8 border-t space-y-6 bg-gray-50/50">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] md:text-xs font-bold text-gray-400 uppercase tracking-widest">Total Global</span>
+                    <span className="text-xl md:text-2xl font-black text-[#002D5A]">{cart.reduce((s, i) => s + i.finalPrice, 0).toLocaleString()} FCFA</span>
+                  </div>
+                  <button className="w-full bg-[#25D366] text-white py-4 md:py-5 rounded-xl md:rounded-2xl font-black flex items-center justify-center gap-2 md:gap-3 shadow-xl shadow-green-100 transition-all active:scale-95 text-sm md:text-base">
+                    <WhatsAppIcon className="size-5 md:size-6"/> FINALISER SUR WHATSAPP
+                  </button>
+               </div>
+             )}
+          </div>
+        </div>
+      )}
+
+      {/* Menu Hamburger */}
+      {isMenuOpen && (
+        <div className="fixed inset-0 bg-[#002D5A]/60 z-[200] backdrop-blur-sm">
+          <div className="w-full max-w-[280px] md:max-w-xs h-full bg-white p-8 md:p-10 animate-slide-in-left flex flex-col">
+             <div className="flex justify-between items-center mb-12 md:mb-16">
+               <h2 className="font-black text-lg md:text-xl text-[#002D5A]">AFRI-TECH</h2>
+               <button onClick={() => setIsMenuOpen(false)} className="p-2 bg-gray-50 rounded-full"><X size={18}/></button>
+             </div>
+             <nav className="space-y-5 md:space-y-6 flex-1 overflow-y-auto no-scrollbar">
+                {CATEGORIES.map(cat => (
+                  <button 
+                    key={cat} 
+                    onClick={() => {setActiveCategory(cat); setIsMenuOpen(false)}}
+                    className={`block w-full text-left text-base md:text-lg google-sans-cat transition-all ${activeCategory === cat ? 'text-[#D0A050]' : 'text-gray-300 hover:text-[#002D5A]'}`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+             </nav>
+             <div className="pt-8 md:pt-10 border-t border-gray-100">
+               <button onClick={() => {setAboutView(''); setIsMenuOpen(false)}} style={{ color: COLORS.gold }} className="font-black text-xs uppercase tracking-widest flex items-center gap-2">
+                 En savoir plus <ChevronRight size={14}/>
+               </button>
+             </div>
+          </div>
+        </div>
+      )}
+
+      <Nudge onRegister={(d) => console.log('Lead capturé:', d)} />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppContent />
+    </ErrorBoundary>
   );
 }
